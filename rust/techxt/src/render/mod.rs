@@ -486,7 +486,7 @@ impl<LLL: RenderLang> Recomposer<LLL, ()> for TextRenderer<'_> {
         if let Some(span) = self.run.document_span.clone() {
             self.run.diagnostics.push(Diagnostic::new(
                 Severity::Warning,
-                DescentLimitApproaching::new(warning.detail),
+                DescentLimitApproaching::new(warning.detail, warning.limit),
                 span,
             ));
         }
@@ -584,7 +584,7 @@ mod tests {
     use alloc::sync::Arc;
 
     use techy::core::node::NodeTree;
-    use techy::core::StdDescentGuardInit;
+    use techy::core::{DescentLimit, StdDescentGuard, StdDescentGuardInit};
     use techy::recompose::{RecomposeError, TreeRecomposer};
     use techy_xp::lang::LatexlikeXp;
 
@@ -843,6 +843,9 @@ mod tests {
         // The warning arrives while there is still output to save, so it must not claim
         // the run was abandoned. It carries techy's own approaching-limit condition, at
         // warning severity, exactly as the parse side of the same guard records it.
+        let limit = DescentLimit::DefaultStackBudget {
+            bytes: StdDescentGuard::DEFAULT_STACK_BUDGET,
+        };
         let converter = Converter::standard();
         let tree = parse(&converter, "a");
         let mut renderer = converter.renderer();
@@ -855,6 +858,7 @@ mod tests {
             &mut renderer,
             DescentWarning {
                 detail: String::from("half the budget is gone"),
+                limit,
             },
         );
         let finish = renderer.finish();
@@ -875,6 +879,7 @@ mod tests {
         let approaching: Vec<&DescentLimitApproaching> = finish.diagnostics.conditions().collect();
         assert_eq!(approaching.len(), 1);
         assert_eq!(approaching[0].detail, "half the budget is gone");
+        assert_eq!(approaching[0].limit, limit);
     }
 
     #[test]

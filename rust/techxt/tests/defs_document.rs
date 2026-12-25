@@ -6,13 +6,14 @@
 use std::any::Any;
 use std::string::String;
 
-use techy::core::constructs::MissingMandatoryArgument;
+use techy::core::constructs::{MissingMandatoryArgument, UnresolvableSourceReference};
 use techy::core::node::NodeRef;
 use techy::error::{Recovery, Severity};
 use techy::latexlike::InputMacroSpec;
 use techy::source::SourceSpan;
 use techy::source::{
-    check_include_chain, MapResolver, ResolveError, ResolvedContent, SourceResolver,
+    check_include_chain, MapResolver, ResolveError, ResolveErrorKind, ResolvedContent,
+    SourceResolver,
 };
 use techy_xp::lang::LatexlikeXp;
 
@@ -270,6 +271,7 @@ impl SourceResolver for Files {
         triggered_at: &SourceSpan,
     ) -> Result<ResolvedContent, ResolveError> {
         check_include_chain(
+            reference,
             &String::from(reference),
             triggered_at,
             |origin: &Option<String>| origin.clone(),
@@ -373,12 +375,10 @@ fn the_include_cycle_guard_still_fires() {
 
     // The outer inclusion succeeded; the inner one was refused and rendered nothing.
     assert_eq!(conversion.text, "xy\n");
-    let refusal = conversion
-        .diagnostics
-        .with_identifier("core.sources.unresolvable-reference")
-        .next()
-        .expect("the cycle is diagnosed");
-    assert!(refusal.message().contains("include cycle"), "{refusal:?}");
+    let refusals: Vec<&UnresolvableSourceReference> = conversion.diagnostics.conditions().collect();
+    assert_eq!(refusals.len(), 1, "{:?}", conversion.diagnostics);
+    assert_eq!(refusals[0].reference, "a.tex");
+    assert_eq!(refusals[0].error.kind(), ResolveErrorKind::IncludeCycle);
 }
 
 #[test]

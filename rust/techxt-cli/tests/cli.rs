@@ -388,7 +388,7 @@ fn the_no_macro_definitions_flag_reads_the_definers_without_honouring_them() {
         )
     );
     assert!(
-        result.stderr.contains("unknown environment ‘aside’"),
+        result.stderr.contains("Unknown environment ‘aside’"),
         "{:?}",
         result.stderr
     );

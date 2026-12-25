@@ -101,7 +101,7 @@ fn the_guard_is_raised_not_removed() {
     let (code, stdout, stderr) = convert(&nested(50_000));
     assert_eq!(stdout, "", "a refused parse produces no text");
     assert!(
-        stderr.contains("nests too deeply"),
+        stderr.contains("nested too deeply"),
         "the refusal says what happened: {stderr:?}"
     );
     assert_eq!(code, 2, "a parse that aborts is exit code 2");
