@@ -161,6 +161,9 @@ fn an_include_is_resolved_like_an_input() {
 /// A refusal is not a silent nothing: the resolver's message goes to standard error and
 /// the exit code is 1 (the document converted, one construct in it did not). What must
 /// never appear is the content of the file the reference was reaching for.
+///
+/// The message looked for is the one `DirectoryResolver` gives for a file outside of the
+/// directory, so a reference that merely names no file does not pass as a refusal.
 fn assert_refused(dir: &Path, reference: &str, forbidden_content: &str) {
     let result = with_input_dir(dir, &format!(r"[\input{{{reference}}}]"));
     assert_eq!(
@@ -173,7 +176,7 @@ fn assert_refused(dir: &Path, reference: &str, forbidden_content: &str) {
         result.stdout
     );
     assert!(
-        result.stderr.contains("cannot resolve source reference"),
+        result.stderr.contains("refusing to read"),
         "‘{reference}’ was refused out loud: {:?}",
         result.stderr
     );

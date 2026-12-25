@@ -6,6 +6,7 @@
 use std::any::Any;
 use std::string::String;
 
+use techy::core::constructs::MissingMandatoryArgument;
 use techy::core::node::NodeRef;
 use techy::error::{Recovery, Severity};
 use techy::latexlike::InputMacroSpec;
@@ -337,11 +338,12 @@ fn an_unbraced_reference_is_a_missing_argument() {
         .latex_to_text(r"a \input chapter.tex b")
         .expect("parses");
     assert_eq!(conversion.text, "a chapter.tex b\n");
-    assert!(
+    assert_eq!(
         conversion
             .diagnostics
-            .iter()
-            .any(|d| d.message().contains("missing mandatory argument")),
+            .conditions::<MissingMandatoryArgument>()
+            .count(),
+        1,
         "{:?}",
         conversion.diagnostics
     );
