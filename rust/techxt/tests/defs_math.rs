@@ -648,6 +648,32 @@ fn stacking_macros_render_the_annotation_as_a_script() {
 }
 
 #[test]
+fn an_extensible_arrow_keeps_its_labels() {
+    assert_eq!(text(r"$a \xrightarrow{f} b$"), "𝑎 →ᶠ 𝑏\n");
+    assert_eq!(text(r"$a \xleftarrow{f} b$"), "𝑎 ←ᶠ 𝑏\n");
+    // It is `\overset` on an arrow, and says so character for character.
+    assert_eq!(
+        text(r"$a \xrightarrow{f} b$"),
+        text(r"$a \overset{f}{\rightarrow} b$")
+    );
+    // The optional argument is the label under the arrow, with or without one over it.
+    assert_eq!(text(r"$a \xrightarrow[i]{f} b$"), "𝑎 →ᵢᶠ 𝑏\n");
+    assert_eq!(
+        text(r"$x_n \xrightarrow[n\to\infty]{} x$"),
+        "𝑥ₙ →_(𝑛 → ∞) 𝑥\n"
+    );
+    // No label leaves the bare arrow, still a relation.
+    assert_eq!(text(r"$a \xrightarrow{} b$"), "𝑎 → 𝑏\n");
+    // A label unicode cannot set as a script falls back to LaTeX's own notation.
+    assert_eq!(
+        text(r"$X_n \xrightarrow{\text{a.s.}} X$"),
+        "𝑋ₙ →^(a.s.) 𝑋\n"
+    );
+    // Outside a formula the arrow and its label are plain text.
+    assert_eq!(text(r"\xrightarrow{f}"), "→ᶠ\n");
+}
+
+#[test]
 fn the_inner_math_environments_hand_their_atoms_to_the_formula_around_them() {
     assert_eq!(
         text(r"\begin{equation}\begin{aligned} a &= b \\ c &= d \end{aligned}\end{equation}"),

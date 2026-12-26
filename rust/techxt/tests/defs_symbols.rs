@@ -55,8 +55,26 @@ fn math_symbols_from_the_long_tail() {
     assert_eq!(text(r"$\barwedge$"), "⌅\n");
     assert_eq!(text(r"$\circledast$"), "⊛\n");
     assert_eq!(text(r"$\gtrless$"), "≷\n");
-    // A relation the math engine knows the class of, so the joiner spaces it.
+}
+
+/// The math engine lists the long tail's relations, so the joiner spaces them.
+#[test]
+fn a_relation_from_the_long_tail_is_spaced_as_one() {
     assert_eq!(text(r"$a \triangleq b$"), "𝑎 ≜ 𝑏\n");
+    assert_eq!(text(r"$a \lessapprox b$"), "𝑎 ⪅ 𝑏\n");
+    assert_eq!(text(r"$a \succsim b$"), "𝑎 ≿ 𝑏\n");
+    assert_eq!(text(r"$a \nsupseteq b$"), "𝑎 ⊉ 𝑏\n");
+    assert_eq!(text(r"$A \twoheadrightarrow B$"), "𝐴 ↠ 𝐵\n");
+    // The curated relations that v3's table left out, by the same table.
+    assert_eq!(text(r"$a \lesssim b$"), "𝑎 ≲ 𝑏\n");
+    assert_eq!(text(r"$A \hookrightarrow B$"), "𝐴 ↪ 𝐵\n");
+}
+
+/// A vertical arrow is a relation to TeX, and a spin state to most formulas.
+#[test]
+fn a_vertical_arrow_is_not_spaced() {
+    assert_eq!(text(r"$\ket{0\uparrow}$"), "|0↑⟩\n");
+    assert_eq!(text(r"$f\upharpoonright A$"), "𝑓↾𝐴\n");
 }
 
 #[test]

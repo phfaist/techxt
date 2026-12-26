@@ -6,8 +6,7 @@
 //! one of them right and the other one bare, for no reason its author could state. So
 //! the assertions here are mostly *comparisons*: `\abs` against the `\lvert … \rvert`
 //! it is shorthand for, `\norm` against `\lVert … \rVert`, `\abs` against the `\ket`
-//! that already worked, and `\coloneqq` against the bare `≔` that a plain replacement
-//! would have produced.
+//! that already worked, and `\coloneqq` against the `≔` it stands for.
 
 #![cfg(feature = "xp")]
 
@@ -72,13 +71,10 @@ fn the_bars_hold_a_whole_expression() {
 
 #[test]
 fn coloneqq_is_spaced_as_a_relation() {
-    // `≔` is not in `segment_plain`'s relation table — that table is a faithful port of
-    // v3's, and this macro is not a reason to grow it — so a character typed literally
-    // is an ordinary atom and comes out tight. The macro declares `Rel` for itself,
-    // which is the entire difference between these two lines and the reason `\coloneqq`
-    // is a handler rather than a row of `SYMBOLS`.
-    assert_eq!(text("$a ≔ b$"), "𝑎≔𝑏\n");
+    // The character is the class, so the macro and the character typed literally come
+    // out the same.
     assert_eq!(text(r"$a \coloneqq b$"), "𝑎 ≔ 𝑏\n");
+    assert_eq!(text("$a ≔ b$"), "𝑎 ≔ 𝑏\n");
     // And a relation is spaced whether or not the source was.
     assert_eq!(text(r"$a\coloneqq b$"), "𝑎 ≔ 𝑏\n");
     assert_eq!(text(r"$x\coloneqq y+1$"), "𝑥 ≔ 𝑦 + 1\n");

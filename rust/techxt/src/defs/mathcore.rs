@@ -10,7 +10,7 @@
 //!
 //! # What cannot be a plain symbol
 //!
-//! Four kinds of entry declare their atom class themselves instead, because the
+//! Three kinds of entry declare their atom class themselves instead, because the
 //! character does not carry it:
 //!
 //! - **operator names** (`\sin`, `\limsup`) are [`Op`](crate::mathfmt::AtomClass::Op)
@@ -22,13 +22,7 @@
 //!   delimiters, and what they present to their neighbours depends on the answer
 //!   ([`frac_atom`], [`sqrt_atom`]);
 //! - **`\operatorname{…}`** renders its argument upright and then declares it an
-//!   operator, which is exactly what the named operators above are shorthand for;
-//! - **a relation whose character the class tables do not carry** — today only
-//!   `\coloneqq` → `≔`. The character *would* be the class if
-//!   [`segment_plain`](crate::mathfmt::segment_plain)'s relation table listed it, but
-//!   that table is a faithful port of pylatexenc v3's and one curated
-//!   macro is no reason to grow it, so the macro carries a
-//!   [`Rel`](crate::mathfmt::AtomClass::Rel) atom of its own.
+//!   operator, which is exactly what the named operators above are shorthand for.
 //!
 //! # Fonts do not reach any of it
 //!
@@ -154,24 +148,7 @@ fn symbols<L: ParseLang>(category: &mut Category<L>) {
     for (name, replacement) in SYMBOLS {
         category.add_macro(MacroDef::symbol(*name, *replacement));
     }
-
-    // `\coloneqq` is the definition assignment `:=` written as one character, and the
-    // one symbol in this section that cannot be a table row: `≔` is not in
-    // `segment_plain`'s relation table, so a plain replacement would come out
-    // `𝑎≔𝑏` — an ordinary atom, spaced like a variable. It says `Rel` for itself.
-    //
-    // Only this spelling. `mathtools` also has `\coloneq`, `\Coloneqq` and
-    // `\eqqcolon`, but `\coloneq` is `:−` there and `≔` elsewhere — a name whose
-    // meaning depends on the package is one techxt should not guess at — and the other
-    // two are different characters under different names, which is a package's job.
-    category.add_macro(MacroDef::new("coloneqq").rule(handler(FixedAtom {
-        text: COLON_EQUALS,
-        cls: AtomClass::both(AtomClass::Rel),
-    })));
 }
-
-/// `\coloneqq`'s character: U+2254 COLON EQUALS, the one Unicode spells for `:=`.
-const COLON_EQUALS: &str = "\u{2254}";
 
 /// The curated symbol table (see the module documentation on why the character is the
 /// class).
@@ -264,6 +241,12 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("lesssim", "\u{2272}"),    // ≲  LESS-THAN OR EQUIVALENT TO
     ("gtrsim", "\u{2273}"),     // ≳  GREATER-THAN OR EQUIVALENT TO
     ("colon", "\u{3a}"),        // :  COLON
+    // The definition assignment `:=` written as one character. Only this spelling:
+    // `mathtools` also has `\coloneq`, `\Coloneqq` and `\eqqcolon`, but `\coloneq` is
+    // `:−` there and `≔` elsewhere — a name whose meaning depends on the package is one
+    // techxt should not guess at — and the other two are different characters under
+    // different names, which is a package's job.
+    ("coloneqq", "\u{2254}"), // ≔  COLON EQUALS
     // Large operators, which take their limits as scripts and bind them tightly:
     // `$\sum_{i=1}^n x_i$` reads `∑ᵢ₌₁ⁿ 𝑥ᵢ`. `\bigoplus` and friends are the
     // n-ary U+2A0x characters, not the binary `⊕` — only the former are `Op`.
@@ -531,6 +514,10 @@ fn fractions_and_roots<L: ParseLang>(category: &mut Category<L>) {
 /// base — `\stackrel{\mathrm{def}}{=}` becomes `=ᵈᵉᶠ` — through the same all-or-nothing
 /// ladder `^` and `_` run, which falls back to `^`/`_` notation for an
 /// annotation unicode cannot show. Nothing is dropped either way.
+///
+/// `\xrightarrow[below]{above}` and `\xleftarrow` are the same thing with the base
+/// built in, an arrow TeX stretches to the width of its labels: `\xrightarrow{f}` is
+/// `→ᶠ`, exactly as `\overset{f}{\rightarrow}` is.
 fn stacked<L: ParseLang>(category: &mut Category<L>) {
     for name in ["binom", "dbinom", "tbinom"] {
         category.add_macro(
@@ -552,6 +539,14 @@ fn stacked<L: ParseLang>(category: &mut Category<L>) {
                 .rule(handler(Stacked(kind))),
         );
     }
+    for (name, arrow) in [("xrightarrow", "\u{2192}"), ("xleftarrow", "\u{2190}")] {
+        category.add_macro(
+            MacroDef::new(name)
+                .arg("o", BELOW)
+                .arg("m", ABOVE)
+                .rule(handler(LabeledArrow(arrow))),
+        );
+    }
     // `\substack` stacks the lines of a limit (`\sum_{\substack{i<j \\ i,j \in S}}`).
     // Its body is a formula whose `\\` the inline joiner already renders as a space,
     // which is what a stack of conditions reads as on one line.
@@ -570,6 +565,10 @@ const BOTTOM: &str = "bottom";
 const ANNOTATION: &str = "annotation";
 /// See [`ANNOTATION`].
 const BASE: &str = "base";
+/// `\xrightarrow`'s two argument names: the label under the arrow, and the one over it.
+const BELOW: &str = "below";
+/// See [`BELOW`].
+const ABOVE: &str = "above";
 
 // -------------------------------------------------------------- style declarations
 
@@ -744,7 +743,7 @@ const QUANTITY: &str = "quantity";
 // ------------------------------------------------------------------ handlers
 
 /// A construct whose rendering is fixed text of a fixed atom class: an operator name,
-/// `\bmod`, `\coloneqq`.
+/// `\bmod`, `\lVert`.
 #[derive(Debug)]
 struct FixedAtom {
     /// The text, which is never styled — it is not document text.
@@ -831,17 +830,39 @@ impl TextHandler for Stacked {
         // Declaration order, as everywhere: the fold's side effects happen while a
         // region is folded, and the annotation is written first.
         let annotation = cx.arg(ANNOTATION)?.unwrap_or_default();
-        let base = cx.arg(BASE)?.unwrap_or_default();
-        let annotation = math::inline_text(&annotation, cx.state(), cx.options());
-        let atom = script_atom(
-            &annotation,
-            self.0,
-            math::atoms_in_use(cx.state(), cx.options()),
-        );
-        let mut flow = base;
-        flow.extend(math::atom(atom, cx.state(), cx.options()));
+        let mut flow = cx.arg(BASE)?.unwrap_or_default();
+        flow.extend(annotation_script(&annotation, self.0, cx));
         Ok(flow)
     }
+}
+
+/// `\xrightarrow[…]{…}` and `\xleftarrow[…]{…}`: the arrow this carries, with the label
+/// under it as a subscript and the label over it as a superscript.
+///
+/// The arrow is an ordinary `→` or `←`, a relation by its character, and an empty or
+/// absent label leaves nothing behind.
+#[derive(Debug)]
+struct LabeledArrow(&'static str);
+
+impl TextHandler for LabeledArrow {
+    fn render(&self, _node: NodeView<'_>, cx: &mut RenderCx<'_, '_>) -> Result<Flow, RenderError> {
+        // Declaration order, as everywhere — which is also the order the joiner sets a
+        // subscript and a superscript on one base.
+        let below = cx.arg(BELOW)?.unwrap_or_default();
+        let above = cx.arg(ABOVE)?.unwrap_or_default();
+        let arrow = Atom::from_text(self.0, AtomClass::both(AtomClass::Rel));
+        let mut flow = math::atom(arrow, cx.state(), cx.options());
+        flow.extend(annotation_script(&below, ScriptKind::Subscript, cx));
+        flow.extend(annotation_script(&above, ScriptKind::Superscript, cx));
+        Ok(flow)
+    }
+}
+
+/// A rendered annotation as the script atom that follows its base.
+fn annotation_script(annotation: &Flow, kind: ScriptKind, cx: &RenderCx<'_, '_>) -> Flow {
+    let text = math::inline_text(annotation, cx.state(), cx.options());
+    let atom = script_atom(&text, kind, math::atoms_in_use(cx.state(), cx.options()));
+    math::atom(atom, cx.state(), cx.options())
 }
 
 /// `\frac{…}{…}` and its aliases.

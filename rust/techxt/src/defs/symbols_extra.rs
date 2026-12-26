@@ -49,21 +49,21 @@
 //! [`UnknownMacroResolution::Reject`](crate::convert::UnknownMacroResolution::Reject)
 //! (or [`Recovery::Strict`](techy::error::Recovery)) that the mode restriction shows.
 //!
-//! # Two gaps worth knowing about
+//! # Two things worth knowing about
 //!
-//! **`\xrightarrow` and `\xleftarrow` render as nothing.** The extensible arrows carry
-//! a label (`\xrightarrow{f}`), and pylatexenc v3 — which this table is a port of —
-//! gives them no replacement at all, so the arrow *and* its label are dropped. The port
-//! is faithful on purpose; correcting it means a curated entry in
-//! [`defs::mathcore`](super::mathcore), which is the mechanism this category is pushed
-//! first to leave room for.
+//! **`\xrightarrow` and `\xleftarrow` render as nothing in this category alone.**
+//! pylatexenc v3 — which this table is a port of — gives the extensible arrows no
+//! replacement, and the port is faithful on purpose. The arrows and their labels come
+//! from the curated entries in [`defs::mathcore`](super::mathcore), which win because
+//! this category is pushed first.
 //!
-//! **A generated relation gets no relation spacing.** The class tables in
-//! [`classify_plain`](crate::mathfmt::classify_plain) are v3-sized: thirty binary operators
-//! and fifty-three relations, chosen when the only reachable symbols were the curated
-//! ones. The long tail reaches several hundred more, and a character outside the tables
-//! is [`Ord`](crate::mathfmt::AtomClass::Ord) — so `$a \lessapprox b$` renders `𝑎⪅𝑏`
-//! rather than `𝑎 ⪅ 𝑏`. Nothing is lost, only spacing.
+//! **A generated relation is spaced as one, a generated binary operator may not be.**
+//! Spacing goes by the class of the character
+//! ([`classify_plain`](crate::mathfmt::classify_plain)), and the class tables list the
+//! relations this category reaches, so `$a \lessapprox b$` renders `𝑎 ⪅ 𝑏`. Their
+//! binary operators are only v3's thirty: a character outside the tables is
+//! [`Ord`](crate::mathfmt::AtomClass::Ord), so `$a \boxplus b$` renders `𝑎⊞𝑏` rather
+//! than `𝑎 ⊞ 𝑏`. Nothing is lost, only spacing.
 //!
 //! # Replacement text is never styled
 //!
