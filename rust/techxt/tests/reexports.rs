@@ -10,7 +10,7 @@
 //! Everything but the last test names nothing of techy-xp's, and so means the same with
 //! techxt's `xp` feature on or off.
 
-use techxt::convert::{Latexlike, Recovery};
+use techxt::convert::{Latexlike, Recovery, ResolveError, ResolveErrorKind};
 use techxt::techy::core::specs::Package;
 use techxt::techy::core::{Language, ParsingState};
 use techxt::techy::latexlike::{argument_specs_named, CallableType, LatexlikeDriver, MacroSpec};
@@ -67,6 +67,16 @@ fn a_tree_parsed_through_the_reexported_techy_renders() {
     let conversion = standard().tree_to_text(&tree);
     assert_eq!(conversion.text, "a \u{1d41b} c\n");
     assert!(conversion.diagnostics.is_empty());
+}
+
+#[test]
+fn a_resolver_states_the_kind_of_a_failure_through_convert() {
+    // What a source resolver of the embedder's own answers with, and what tells a
+    // missing file from the refusals of the cycle guard.
+    let error =
+        ResolveError::new("missing.tex", "No such file").with_kind(ResolveErrorKind::NotFound);
+    assert_eq!(error.kind(), ResolveErrorKind::NotFound);
+    assert_ne!(error.kind(), ResolveErrorKind::IncludeCycle);
 }
 
 #[cfg(feature = "xp")]

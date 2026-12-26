@@ -130,9 +130,12 @@ pub use techy::error::{Diagnostic, Diagnostics, ParseError, Recovery, Severity};
 /// Source resolution for `\input`: the trait [`ConverterBuilder::source_resolver`]
 /// accepts, what an implementation answers with, and the cycle guard a resolver should
 /// run.
+///
+/// [`ResolveErrorKind`] is what [`ResolveError::kind`] answers with: it tells a reference
+/// that names nothing from an include cycle or an include chain that is too long.
 pub use techy::source::{
-    check_include_chain, MapResolver, ResolveError, ResolvedContent, Source, SourceResolver,
-    SourceSpan,
+    check_include_chain, MapResolver, ResolveError, ResolveErrorKind, ResolvedContent, Source,
+    SourceResolver, SourceSpan,
 };
 
 /// The fold itself: the recomposer trait [`TextRenderer`]

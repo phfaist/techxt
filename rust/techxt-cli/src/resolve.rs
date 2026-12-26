@@ -171,6 +171,7 @@ impl SourceResolver for DirectoryResolver {
         // compares origins, so it only works because the origin minted below is the
         // canonical path: two spellings of one file have to arrive as one key.
         check_include_chain(
+            reference,
             &canonical,
             triggered_at,
             |origin: &Option<String>| origin.as_ref().map(PathBuf::from),

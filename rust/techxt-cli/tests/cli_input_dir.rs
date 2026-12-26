@@ -22,6 +22,9 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+
+use techxt::convert::{check_include_chain, Source, SourceSpan};
 
 /// What one run of the binary did.
 struct Run {
@@ -161,6 +164,9 @@ fn an_include_is_resolved_like_an_input() {
 /// A refusal is not a silent nothing: the resolver's message goes to standard error and
 /// the exit code is 1 (the document converted, one construct in it did not). What must
 /// never appear is the content of the file the reference was reaching for.
+///
+/// The message looked for is the one `DirectoryResolver` gives for a file outside of the
+/// directory, so a reference that merely names no file does not pass as a refusal.
 fn assert_refused(dir: &Path, reference: &str, forbidden_content: &str) {
     let result = with_input_dir(dir, &format!(r"[\input{{{reference}}}]"));
     assert_eq!(
@@ -173,7 +179,7 @@ fn assert_refused(dir: &Path, reference: &str, forbidden_content: &str) {
         result.stdout
     );
     assert!(
-        result.stderr.contains("cannot resolve source reference"),
+        result.stderr.contains("refusing to read"),
         "‘{reference}’ was refused out loud: {:?}",
         result.stderr
     );
@@ -246,6 +252,25 @@ fn a_directory_is_not_a_document() {
 
 // ------------------------------------------------------------------ the cycle guard
 
+/// The message techy gives for an include cycle.
+///
+/// The binary prints messages and not identifiers, so the test below has to compare
+/// text. Asking `check_include_chain` for that text keeps techy's wording out of it.
+/// There is no depth limit here, so a cycle is the only thing it can refuse.
+fn include_cycle_message() -> String {
+    let source: Arc<Source> =
+        Arc::new(Source::new(r"\input{a.tex}").with_origin(Some(String::from("a.tex"))));
+    let refusal = check_include_chain(
+        "a.tex",
+        &String::from("a.tex"),
+        &SourceSpan::entire(&source),
+        |origin: &Option<String>| origin.clone(),
+        None,
+    )
+    .expect_err("a source that includes itself is a cycle");
+    refusal.message().to_string()
+}
+
 #[test]
 fn an_include_cycle_is_broken_rather_than_followed() {
     // techy's `check_include_chain` walks the *origin* chain of the including source, so
@@ -258,7 +283,7 @@ fn an_include_cycle_is_broken_rather_than_followed() {
     // chain and is refused there: the text is finite.
     assert_eq!(result.stdout, "A(B())\n");
     assert!(
-        result.stderr.contains("include cycle detected"),
+        result.stderr.contains(&include_cycle_message()),
         "{:?}",
         result.stderr
     );
