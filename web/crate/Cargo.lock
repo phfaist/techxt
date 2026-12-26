@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "techxt"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "techy",
  "techy-xp",
@@ -324,7 +324,7 @@ dependencies = [
 
 [[package]]
 name = "techxt-web"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "console_error_panic_hook",
  "serde",
@@ -336,9 +336,9 @@ dependencies = [
 
 [[package]]
 name = "techy"
-version = "0.1.3"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb17f3a71dc00f24f7f2be2c903e69bcec638d586773a821362468a204531229"
+checksum = "b4d40bf6f7e74faa2e46a5e26fba27b7c57fbb19e5f699fb1126da8967414b23"
 dependencies = [
  "hashbrown",
  "techy-derive",
@@ -346,9 +346,9 @@ dependencies = [
 
 [[package]]
 name = "techy-derive"
-version = "0.1.3"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "effe2ce590d12cca0aded7e0c741bc4739a10b78a45a203d0540972e3b470cf5"
+checksum = "6f09c79836378f2837f05123a7384884579b59585515b0440c097b4bbb69c55e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -357,9 +357,9 @@ dependencies = [
 
 [[package]]
 name = "techy-xp"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "111a3309c1f05d3fff4b26401d7675920a0b45d5174e29c224d2ae510f1869a9"
+checksum = "b6f3ba34b1e463e74f88690062ffe726728e236f38c5bea31c06a13dbf2b30bb"
 dependencies = [
  "hashbrown",
  "techy",
