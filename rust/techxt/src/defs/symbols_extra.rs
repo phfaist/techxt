@@ -57,13 +57,12 @@
 //! from the curated entries in [`defs::mathcore`](super::mathcore), which win because
 //! this category is pushed first.
 //!
-//! **A generated relation is spaced as one, a generated binary operator may not be.**
-//! Spacing goes by the class of the character
-//! ([`classify_plain`](crate::mathfmt::classify_plain)), and the class tables list the
-//! relations this category reaches, so `$a \lessapprox b$` renders `𝑎 ⪅ 𝑏`. Their
-//! binary operators are only v3's thirty: a character outside the tables is
-//! [`Ord`](crate::mathfmt::AtomClass::Ord), so `$a \boxplus b$` renders `𝑎⊞𝑏` rather
-//! than `𝑎 ⊞ 𝑏`. Nothing is lost, only spacing.
+//! **A generated symbol is spaced by its character.** A row carries no atom class; the
+//! class tables behind [`classify_plain`](crate::mathfmt::classify_plain) list the binary
+//! operators and relations this category reaches, so `$a \boxplus b$` renders `𝑎 ⊞ 𝑏` and
+//! `$a \lessapprox b$` renders `𝑎 ⪅ 𝑏`. A few are left out on purpose and join tightly,
+//! chiefly the vertical and diagonal arrows: `$f \upharpoonright A$` renders `𝑓↾𝐴`. A
+//! symbol that a regeneration adds joins tightly too, until its character is listed there.
 //!
 //! # Replacement text is never styled
 //!

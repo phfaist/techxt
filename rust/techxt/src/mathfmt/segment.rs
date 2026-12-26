@@ -8,10 +8,10 @@
 //! deliberately is opaque, which is the whole point of the atom type.
 //!
 //! The character sets below are spelled out explicitly rather than derived from unicode
-//! character categories: they are v3's tables plus one of further relations
-//! ([`MORE_REL_CHARS`]), the sets are deliberately conservative, and any character not
-//! listed is [`Ord`](AtomClass::Ord) — "join me tightly", which is the safer error, a
-//! missing space being less damaging than a space in the wrong place.
+//! character categories: they are v3's tables plus two of further operators and relations
+//! ([`MORE_BIN_CHARS`], [`MORE_REL_CHARS`]), the sets are deliberately conservative, and
+//! any character not listed is [`Ord`](AtomClass::Ord) — "join me tightly", which is the
+//! safer error, a missing space being less damaging than a space in the wrong place.
 
 use alloc::{string::String, vec::Vec};
 
@@ -41,32 +41,46 @@ const REL_CHARS: &[char] = &[
     '∥', '→', '←', '↔', '⇒', '⇐', '⇔', '↦', '⟶', '⟵', '⟷', '⟹', '⟸', '⟺', '⟼',
 ];
 
-/// The relations v3's table does not have → [`Rel`](AtomClass::Rel), 158 characters in
-/// code point order.
+/// The binary operators v3's table does not have → [`Bin`](AtomClass::Bin), 29
+/// characters in code point order: `\boxplus` → `⊞`, `\ltimes` → `⋉`,
+/// `\triangleleft` → `◃`.
 ///
-/// v3's table covers the relations of plain LaTeX. The definitions here reach many more
-/// — `\lessapprox` → `⪅`, `\hookrightarrow` → `↪`, `\coloneqq` → `≔` — and each of them
-/// has to be listed to be spaced as the relation it is.
+/// This table and [`MORE_REL_CHARS`] hold the characters that are the replacement of a
+/// macro in [`defs::mathcore`](crate::defs::mathcore) or
+/// [`defs::symbols_extra`](crate::defs::symbols_extra) and that TeX calls a `\mathbin`
+/// or a `\mathrel`. "TeX" is the LaTeX kernel and `amssymb` (`fontmath.ltx`,
+/// `amssymb.sty`), which know the macro, and `unicode-math` (`unicode-math-table.tex`),
+/// which knows the character: a class that any of them gives counts, and a relation wins
+/// over an operator.
 ///
-/// The table holds every character that is the replacement of a macro in
-/// [`defs::mathcore`](crate::defs::mathcore) or
-/// [`defs::symbols_extra`](crate::defs::symbols_extra) and that the `unicode-math`
-/// package gives the class `\mathrel` (`unicode-math-table.tex`), with two exceptions:
+/// Three characters are left out because they are ordinary symbols as well: `△`, which
+/// is `\triangle` and `\bigtriangleup` alike (the latter declares its class itself), `♢`,
+/// which is `\diamondsuit`, and `⧫`, which `amssymb` calls ordinary.
+const MORE_BIN_CHARS: &[char] = &[
+    '∔', '∾', '⊚', '⊛', '⊝', '⊞', '⊟', '⊠', '⊡', '⊺', '⊻', '⋄', '⋇', '⋉', '⋊', '⋋', '⋌', '⋎', '⋏',
+    '⋒', '⋓', '⌅', '⌆', '▹', '▽', '◃', '◯', '⨿', '⩞',
+];
+
+/// The relations v3's table does not have → [`Rel`](AtomClass::Rel), 161 characters in
+/// code point order: `\lessapprox` → `⪅`, `\hookrightarrow` → `↪`, `\coloneqq` → `≔`.
 ///
-/// - the **vertical arrows and harpoons** (`↑`, `⇓`, `↾`, …). TeX calls them relations,
-///   but a formula mostly uses them as values or marks — the spin states of `|0↑⟩`, the
-///   restriction `𝑓↾𝐴` — where a space would be wrong;
-/// - the **ellipses** `⋮`, `⋰` and `⋱`, which are not relations in LaTeX itself.
+/// Chosen as [`MORE_BIN_CHARS`] is, with three exceptions:
+///
+/// - the **vertical and diagonal arrows and harpoons** (`↑`, `⇓`, `↾`, `↗`, …). TeX calls
+///   them relations, but a formula mostly uses them as values or marks — the states of
+///   `|0↑⟩` and `|↗↘⟩`, the restriction `𝑓↾𝐴` — where a space would be wrong;
+/// - the **ellipses** `⋮`, `⋰` and `⋱`, which are not relations in LaTeX itself;
+/// - the bar `|`, for the reason `char_class` gives.
 const MORE_REL_CHARS: &[char] = &[
-    '↖', '↗', '↘', '↙', '↚', '↛', '↜', '↝', '↞', '↠', '↢', '↣', '↩', '↪', '↫', '↬', '↭', '↮', '↰',
-    '↱', '↶', '↷', '↼', '↽', '⇀', '⇁', '⇄', '⇆', '⇇', '⇉', '⇋', '⇌', '⇍', '⇎', '⇏', '⇚', '⇛', '⇝',
-    '∤', '∦', '∷', '∻', '∽', '≆', '≊', '≋', '≌', '≎', '≏', '≑', '≒', '≓', '≔', '≖', '≗', '≙', '≛',
-    '≦', '≧', '≨', '≩', '≬', '≮', '≯', '≰', '≱', '≲', '≳', '≶', '≷', '≸', '≹', '≾', '≿', '⊀', '⊁',
-    '⊈', '⊉', '⊊', '⊋', '⊧', '⊩', '⊪', '⊫', '⊬', '⊭', '⊮', '⊯', '⊲', '⊳', '⊴', '⊵', '⊶', '⊷', '⊸',
-    '⋈', '⋍', '⋐', '⋑', '⋔', '⋖', '⋗', '⋘', '⋙', '⋚', '⋛', '⋞', '⋟', '⋦', '⋧', '⋨', '⋩', '⋪', '⋫',
-    '⋬', '⋭', '⌢', '⌣', '▵', '⥎', '⥐', '⥒', '⥓', '⥖', '⥗', '⥚', '⥛', '⥞', '⥟', '⥰', '⧏', '⧐', '⧴',
-    '⩵', '⩽', '⩾', '⪅', '⪆', '⪇', '⪈', '⪉', '⪊', '⪋', '⪌', '⪕', '⪖', '⪡', '⪢', '⪵', '⪶', '⪷', '⪸',
-    '⪹', '⪺', '⫅', '⫆', '⫋', '⫌',
+    '϶', '↚', '↛', '↜', '↝', '↞', '↠', '↢', '↣', '↩', '↪', '↫', '↬', '↭', '↮', '↰', '↱', '↶', '↷',
+    '↺', '↻', '↼', '↽', '⇀', '⇁', '⇄', '⇆', '⇇', '⇉', '⇋', '⇌', '⇍', '⇎', '⇏', '⇚', '⇛', '⇝', '∤',
+    '∦', '∴', '∵', '∷', '∻', '∽', '≆', '≊', '≋', '≌', '≎', '≏', '≑', '≒', '≓', '≔', '≖', '≗', '≙',
+    '≛', '≦', '≧', '≨', '≩', '≬', '≮', '≯', '≰', '≱', '≲', '≳', '≶', '≷', '≸', '≹', '≾', '≿', '⊀',
+    '⊁', '⊈', '⊉', '⊊', '⊋', '⊧', '⊩', '⊪', '⊫', '⊬', '⊭', '⊮', '⊯', '⊲', '⊳', '⊴', '⊵', '⊶', '⊷',
+    '⊸', '⋈', '⋍', '⋐', '⋑', '⋔', '⋖', '⋗', '⋘', '⋙', '⋚', '⋛', '⋞', '⋟', '⋦', '⋧', '⋨', '⋩', '⋪',
+    '⋫', '⋬', '⋭', '⌢', '⌣', '▵', '▸', '◂', '⥎', '⥐', '⥒', '⥓', '⥖', '⥗', '⥚', '⥛', '⥞', '⥟', '⥰',
+    '⧏', '⧐', '⧴', '⩵', '⩽', '⩾', '⪅', '⪆', '⪇', '⪈', '⪉', '⪊', '⪋', '⪌', '⪕', '⪖', '⪡', '⪢', '⪵',
+    '⪶', '⪷', '⪸', '⪹', '⪺', '⫅', '⫆', '⫋', '⫌',
 ];
 
 /// `_math_open_chars` → [`Open`](AtomClass::Open), 9 characters.
@@ -104,6 +118,7 @@ const OP_CHARS: &[char] = &[
 fn char_class(c: char) -> Option<AtomClass> {
     for (table, cls) in [
         (BIN_CHARS, AtomClass::Bin),
+        (MORE_BIN_CHARS, AtomClass::Bin),
         (REL_CHARS, AtomClass::Rel),
         (MORE_REL_CHARS, AtomClass::Rel),
         (OPEN_CHARS, AtomClass::Open),
@@ -259,7 +274,8 @@ mod tests {
     fn tables_have_the_documented_sizes() {
         assert_eq!(BIN_CHARS.len(), 30);
         assert_eq!(REL_CHARS.len(), 53);
-        assert_eq!(MORE_REL_CHARS.len(), 158);
+        assert_eq!(MORE_BIN_CHARS.len(), 29);
+        assert_eq!(MORE_REL_CHARS.len(), 161);
         assert_eq!(OPEN_CHARS.len(), 9);
         assert_eq!(CLOSE_CHARS.len(), 10);
         assert_eq!(PUNCT_CHARS.len(), 2);
@@ -271,6 +287,7 @@ mod tests {
         let tables = [
             BIN_CHARS,
             REL_CHARS,
+            MORE_BIN_CHARS,
             MORE_REL_CHARS,
             OPEN_CHARS,
             CLOSE_CHARS,
@@ -284,19 +301,20 @@ mod tests {
                 seen.push(*c);
             }
         }
-        assert_eq!(seen.len(), 30 + 53 + 158 + 9 + 10 + 2 + 16);
+        assert_eq!(seen.len(), 30 + 53 + 29 + 161 + 9 + 10 + 2 + 16);
     }
 
     #[test]
     fn every_class_table_is_reachable() {
         assert_eq!(shape("+", true), vec![("+".to_string(), AtomClass::Bin)]);
+        assert_eq!(shape("⊞", true), vec![("⊞".to_string(), AtomClass::Bin)]);
         assert_eq!(shape("≤", true), vec![("≤".to_string(), AtomClass::Rel)]);
         assert_eq!(shape("⪅", true), vec![("⪅".to_string(), AtomClass::Rel)]);
         assert_eq!(shape("⌈", true), vec![("⌈".to_string(), AtomClass::Open)]);
         assert_eq!(shape("!", true), vec![("!".to_string(), AtomClass::Close)]);
         assert_eq!(shape(";", true), vec![(";".to_string(), AtomClass::Punct)]);
         assert_eq!(shape("∮", true), vec![("∮".to_string(), AtomClass::Op)]);
-        // the vertical arrows are left out of the relations on purpose
+        // the vertical and diagonal arrows are left out of the relations on purpose
         assert_eq!(shape("↑", true), vec![("↑".to_string(), AtomClass::Ord)]);
         // anything unlisted is ordinary
         assert_eq!(shape("π", true), vec![("π".to_string(), AtomClass::Ord)]);

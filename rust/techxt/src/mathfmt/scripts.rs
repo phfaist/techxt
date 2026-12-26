@@ -178,6 +178,16 @@ pub fn fmt_script_text(text: &str, kind: ScriptKind) -> Option<String> {
     Some(out)
 }
 
+/// Whether a space in `text` stands between two upright latin letters, and so between
+/// two words. Variables are italic, and are not letters in this sense.
+fn separates_words(text: &str) -> bool {
+    let pieces = || text.split(' ').filter(|piece| !piece.is_empty());
+    pieces().zip(pieces().skip(1)).any(|(left, right)| {
+        left.ends_with(|c: char| c.is_ascii_alphabetic())
+            && right.starts_with(|c: char| c.is_ascii_alphabetic())
+    })
+}
+
 /// Build the atom for a sub- or superscript whose argument has already been rendered
 /// to `arg_text` (v3 `_subsuperscript_formatter`).
 ///
@@ -191,7 +201,9 @@ pub fn fmt_script_text(text: &str, kind: ScriptKind) -> Option<String> {
 ///    would come out `∑_(𝑖 = 1)ⁿ` even though `ᵢ`, `₌` and `₁` all exist. Any space in
 ///    there was put in by the joiner — math mode drops the source's own whitespace — so
 ///    taking it back out simply undoes that, and `∑ᵢ₌₁ⁿ` shows the structure far
-///    better. Pass `true` in `MathMode::Fancy`, where a joiner runs; in `Plain` mode no
+///    better. A space between two upright latin letters is the exception: it separates
+///    words, as in `\text{in distribution}`, and without it they would run together, so
+///    such an argument goes on to step 3. Pass `true` in `MathMode::Fancy`, where a joiner runs; in `Plain` mode no
 ///    joiner ever inserted a space, so there is nothing to undo.
 /// 3. **LaTeX's own notation**, as a [wrappable](AtomBody::Wrappable) with `^` or `_`
 ///    as its prefix: `x^q` for a single character, and `x^(-iπ/4)` — in the configured
@@ -222,7 +234,7 @@ pub fn script_atom(arg_text: &str, kind: ScriptKind, strip_joiner_spaces: bool) 
     }
 
     let unicode = fmt_script_text(arg, kind).or_else(|| {
-        if strip_joiner_spaces && arg.contains(' ') {
+        if strip_joiner_spaces && arg.contains(' ') && !separates_words(arg) {
             let compact: String = arg.chars().filter(|c| *c != ' ').collect();
             fmt_script_text(&compact, kind)
         } else {

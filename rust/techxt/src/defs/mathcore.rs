@@ -10,7 +10,7 @@
 //!
 //! # What cannot be a plain symbol
 //!
-//! Three kinds of entry declare their atom class themselves instead, because the
+//! Four kinds of entry declare their atom class themselves instead, because the
 //! character does not carry it:
 //!
 //! - **operator names** (`\sin`, `\limsup`) are [`Op`](crate::mathfmt::AtomClass::Op)
@@ -22,7 +22,9 @@
 //!   delimiters, and what they present to their neighbours depends on the answer
 //!   ([`frac_atom`], [`sqrt_atom`]);
 //! - **`\operatorname{…}`** renders its argument upright and then declares it an
-//!   operator, which is exactly what the named operators above are shorthand for.
+//!   operator, which is exactly what the named operators above are shorthand for;
+//! - **a symbol that shares its character with one of another class**: `\bigtriangleup`
+//!   is the `△` of `\triangle`, and a binary operator where that is an ordinary symbol.
 //!
 //! # Fonts do not reach any of it
 //!
@@ -148,6 +150,11 @@ fn symbols<L: ParseLang>(category: &mut Category<L>) {
     for (name, replacement) in SYMBOLS {
         category.add_macro(MacroDef::symbol(*name, *replacement));
     }
+    // `△` is ordinary in `segment_plain`'s tables, for the sake of `\triangle`.
+    category.add_macro(MacroDef::new("bigtriangleup").rule(handler(FixedAtom {
+        text: "\u{25b3}", // △  WHITE UP-POINTING TRIANGLE
+        cls: AtomClass::both(AtomClass::Bin),
+    })));
 }
 
 /// The curated symbol table (see the module documentation on why the character is the
@@ -176,7 +183,6 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("setminus", "\u{2216}"),        // ∖  SET MINUS
     ("smallsetminus", "\u{2216}"),   // ∖  SET MINUS
     ("wr", "\u{2240}"),              // ≀  WREATH PRODUCT
-    ("bigtriangleup", "\u{25b3}"),   // △  WHITE UP-POINTING TRIANGLE
     ("bigtriangledown", "\u{25bd}"), // ▽  WHITE DOWN-POINTING TRIANGLE
     ("triangleleft", "\u{25c3}"),    // ◃  WHITE LEFT-POINTING SMALL TRIANGLE
     ("triangleright", "\u{25b9}"),   // ▹  WHITE RIGHT-POINTING SMALL TRIANGLE
@@ -240,6 +246,8 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("ngeq", "\u{2271}"),       // ≱  NEITHER GREATER-THAN NOR EQUAL TO
     ("lesssim", "\u{2272}"),    // ≲  LESS-THAN OR EQUIVALENT TO
     ("gtrsim", "\u{2273}"),     // ≳  GREATER-THAN OR EQUIVALENT TO
+    ("therefore", "\u{2234}"),  // ∴  THEREFORE
+    ("because", "\u{2235}"),    // ∵  BECAUSE
     ("colon", "\u{3a}"),        // :  COLON
     // The definition assignment `:=` written as one character. Only this spelling:
     // `mathtools` also has `\coloneq`, `\Coloneqq` and `\eqqcolon`, but `\coloneq` is
@@ -267,7 +275,8 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("bigotimes", "\u{2a02}"), // ⨂  N-ARY CIRCLED TIMES OPERATOR
     ("bigodot", "\u{2a00}"),   // ⨀  N-ARY CIRCLED DOT OPERATOR
     ("biguplus", "\u{2a04}"),  // ⨄  N-ARY UNION OPERATOR WITH PLUS
-    // Arrows, which are relations.
+    // Arrows. The horizontal ones are relations; the vertical and diagonal ones are not
+    // in `segment_plain`'s tables, and join tightly.
     ("to", "\u{2192}"),                 // →  RIGHTWARDS ARROW
     ("rightarrow", "\u{2192}"),         // →  RIGHTWARDS ARROW
     ("gets", "\u{2190}"),               // ←  LEFTWARDS ARROW
@@ -346,8 +355,6 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("complement", "\u{2201}"),    // ∁  COMPLEMENT
     ("degree", "\u{b0}"),          // °  DEGREE SIGN
     ("circledR", "\u{ae}"),        // ®  REGISTERED SIGN
-    ("therefore", "\u{2234}"),     // ∴  THEREFORE
-    ("because", "\u{2235}"),       // ∵  BECAUSE
     // Dots. `\ldots` and `\dots` are text symbols and live in
     // [`defs::base`](super::base); these three are math-only.
     ("cdots", "\u{22ef}"), // ⋯  MIDLINE HORIZONTAL ELLIPSIS
@@ -743,7 +750,7 @@ const QUANTITY: &str = "quantity";
 // ------------------------------------------------------------------ handlers
 
 /// A construct whose rendering is fixed text of a fixed atom class: an operator name,
-/// `\bmod`, `\lVert`.
+/// `\bmod`, `\bigtriangleup`.
 #[derive(Debug)]
 struct FixedAtom {
     /// The text, which is never styled — it is not document text.

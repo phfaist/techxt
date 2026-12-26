@@ -648,6 +648,36 @@ fn stacking_macros_render_the_annotation_as_a_script() {
 }
 
 #[test]
+fn a_sign_after_a_relation_with_a_script_is_still_a_sign() {
+    assert_eq!(text(r"$a \xrightarrow{f} -b$"), "𝑎 →ᶠ -𝑏\n");
+    assert_eq!(
+        text(r"$X \xrightarrow{n\to\infty} -\infty$"),
+        "𝑋 →^(𝑛 → ∞) -∞\n"
+    );
+    // A one-character fallback script, whose own right edge is open.
+    assert_eq!(text(r"$x \leq_L -y$"), "𝑥 ≤_𝐿 -𝑦\n");
+    // After an operand with a script it is an operation, as before.
+    assert_eq!(text(r"$x_i - y$"), "𝑥ᵢ - 𝑦\n");
+    assert_eq!(text(r"$A^\dagger - B$"), "𝐴^† - 𝐵\n");
+    assert_eq!(text(r"$({}^x - 2)$"), "(ˣ - 2)\n");
+}
+
+#[test]
+fn a_relation_does_not_push_away_what_encloses_it() {
+    assert_eq!(text(r"$(P, \leq)$"), "(𝑃, ≤)\n");
+    assert_eq!(text(r"$(P, \trianglelefteq)$"), "(𝑃, ⊴)\n");
+    assert_eq!(text(r"$\{\subset, \subseteq\}$"), "{⊂, ⊆}\n");
+    assert_eq!(text(r"$\ket{\to}\bra{\to}$"), "|→⟩⟨→|\n");
+    assert_eq!(text(r"$(\gtrsim 3\sigma)$"), "(≳ 3σ)\n");
+    // What only looks like an enclosing delimiter: reversed brackets, and `!`.
+    assert_eq!(
+        text(r"$x \in ]0,1[ \subset ]2,3[$"),
+        "𝑥 ∈ ]0, 1[ ⊂ ]2, 3[\n"
+    );
+    assert_eq!(text(r"$D_n = !n$"), "𝐷ₙ = !𝑛\n");
+}
+
+#[test]
 fn an_extensible_arrow_keeps_its_labels() {
     assert_eq!(text(r"$a \xrightarrow{f} b$"), "𝑎 →ᶠ 𝑏\n");
     assert_eq!(text(r"$a \xleftarrow{f} b$"), "𝑎 ←ᶠ 𝑏\n");
@@ -668,6 +698,11 @@ fn an_extensible_arrow_keeps_its_labels() {
     assert_eq!(
         text(r"$X_n \xrightarrow{\text{a.s.}} X$"),
         "𝑋ₙ →^(a.s.) 𝑋\n"
+    );
+    // So does one of several words, which would run together without their spaces.
+    assert_eq!(
+        text(r"$X_n \xrightarrow{\text{in distribution}} X$"),
+        "𝑋ₙ →^(in distribution) 𝑋\n"
     );
     // Outside a formula the arrow and its label are plain text.
     assert_eq!(text(r"\xrightarrow{f}"), "→ᶠ\n");

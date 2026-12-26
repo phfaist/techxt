@@ -115,7 +115,11 @@ const SELF_DELIMITED_CLASSES: [AtomClass; 2] = [AtomClass::Close, AtomClass::Blo
 /// `left` is the **right edge** class of the piece on the left and `right` the **left
 /// edge** class of the piece on the right. The seven rules, first match wins:
 ///
-/// 1. Either side is a binary operator or a relation: `𝑎 + 𝑏`, `𝑥 = 𝑦`.
+/// 1. Either side is a binary operator or a relation: `𝑎 + 𝑏`, `𝑥 = 𝑦` — except between
+///    a relation and the delimiter or comma that encloses it, where nothing is related:
+///    `(𝑃, ≤)`, `{⊂, ⊆}`, `|→⟩`, `(≳ 5)`. Three delimiters do not count, because what
+///    they are beside is as often the relation's operand: `[` on the left and `]` on the
+///    right, for the open intervals of `𝑥 ∈ ]0, 1[ ⊂ 𝐴`, and `!`, for `𝐷ₙ = !𝑛`.
 /// 2. Either side has no visible extent on that edge: `√𝑥 2`, `𝑥^𝑞 𝑝` — unless the
 ///    other side is a delimiter that closes the open edge off: a closing delimiter or
 ///    punctuation after it, an opening delimiter before it. `(𝑎/𝑏)` and `𝑥^⋆,` show
@@ -144,6 +148,15 @@ fn needs_space(left: AtomClass, right: AtomClass, text_left: &str, text_right: &
     let left = if left == Block { Close } else { left };
     let right = if right == Block { Open } else { right };
 
+    let encloses_relation = match (left, right) {
+        (Open, Rel) => !text_left.ends_with('['),
+        (Rel, Close) => !text_right.starts_with([']', '!']),
+        (Rel, Punct) => true,
+        _ => false,
+    };
+    if encloses_relation {
+        return false; // 1, the exception
+    }
     if matches!(left, Bin | Rel) || matches!(right, Bin | Rel) {
         return true; // 1
     }
@@ -302,8 +315,8 @@ pub fn join_atoms(atoms: Vec<Atom>, display: bool) -> MathBox {
 /// 3. reclassify unary operators: a `Bin` that opens the formula, or follows a `Bin`,
 ///    `Rel`, `Open` or `Punct`, is a sign rather than an operation, so it binds tightly
 ///    to what follows (`-𝑥`, `(-𝑎, -𝑏)`) and does not push a preceding delimiter away.
-///    All of them are identified before any is rewritten, so `$--x$` does not depend on
-///    the iteration order;
+///    A `Bin` or `Rel` counts with its scripts: `𝑎 →ᶠ -𝑏`. All of them are identified
+///    before any is rewritten, so `$--x$` does not depend on the iteration order;
 /// 4. propagate the class of a base through its scripts: what `\sum_i` presents to
 ///    whatever follows is the large operator's class, not the subscript's, so `∑ᵢ 𝑦`
 ///    keeps its space. A script with no visible extent of its own — the `^𝑞` fallback,
@@ -336,11 +349,25 @@ pub fn join_atoms_with(atoms: Vec<Atom>, display: bool, delims: &MathWrapDelims)
         };
     }
 
-    // Unary operators.
+    // Unary operators. A relation or an operator is still what precedes the sign when it
+    // carries scripts (`\leq_i -x`, `\xrightarrow{f} -x`). A delimiter is not: a script
+    // after one has an empty base of its own (`({}^x - 2)`), which is an operand.
+    let mut base_cls: Vec<AtomClass> = Vec::with_capacity(num);
+    for i in 0..num {
+        let base = match i {
+            0 => None,
+            _ if items[i].cls_left == AtomClass::Script => Some(base_cls[i - 1]),
+            _ => None,
+        };
+        base_cls.push(match base {
+            Some(cls @ (AtomClass::Bin | AtomClass::Rel)) => cls,
+            _ => items[i].cls_right,
+        });
+    }
     let is_unary: Vec<bool> = (0..num)
         .map(|i| {
             items[i].cls_left == AtomClass::Bin
-                && (i == 0 || UNARY_LEFT_CLASSES.contains(&items[i - 1].cls_right))
+                && (i == 0 || UNARY_LEFT_CLASSES.contains(&base_cls[i - 1]))
         })
         .collect();
     for i in 0..num {

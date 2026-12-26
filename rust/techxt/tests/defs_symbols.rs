@@ -70,10 +70,35 @@ fn a_relation_from_the_long_tail_is_spaced_as_one() {
     assert_eq!(text(r"$A \hookrightarrow B$"), "𝐴 ↪ 𝐵\n");
 }
 
-/// A vertical arrow is a relation to TeX, and a spin state to most formulas.
+/// Likewise its binary operators, which are signs where they have no left operand.
 #[test]
-fn a_vertical_arrow_is_not_spaced() {
+fn a_binary_operator_from_the_long_tail_is_spaced_as_one() {
+    assert_eq!(text(r"$V \boxplus W$"), "𝑉 ⊞ 𝑊\n");
+    assert_eq!(text(r"$N \rtimes H$"), "𝑁 ⋊ 𝐻\n");
+    assert_eq!(text(r"$a \curlyvee b$"), "𝑎 ⋎ 𝑏\n");
+    assert_eq!(text(r"$(G, \boxtimes)$"), "(𝐺, ⊠)\n");
+    assert_eq!(text(r"$V^{\boxtimes n}$"), "𝑉^(⊠𝑛)\n");
+    // The curated ones that v3's table left out.
+    assert_eq!(text(r"$N \triangleleft G$"), "𝑁 ◃ 𝐺\n");
+    assert_eq!(text(r"$a \diamond b$"), "𝑎 ⋄ 𝑏\n");
+    assert_eq!(text(r"$X \amalg Y$"), "𝑋 ⨿ 𝑌\n");
+    // One character, two classes: the operator, and the ordinary symbol.
+    assert_eq!(text(r"$A \bigtriangleup B$"), "𝐴 △ 𝐵\n");
+    assert_eq!(text(r"$\triangle ABC$"), "△𝐴𝐵𝐶\n");
+}
+
+/// Relations by `amssymb`'s declaration alone: unicode-math calls them ordinary.
+#[test]
+fn therefore_and_because_are_relations() {
+    assert_eq!(text(r"$a = b \therefore c = d$"), "𝑎 = 𝑏 ∴ 𝑐 = 𝑑\n");
+    assert_eq!(text(r"$a \because b$"), "𝑎 ∵ 𝑏\n");
+}
+
+/// A vertical or diagonal arrow is a relation to TeX, and a state to most formulas.
+#[test]
+fn a_vertical_or_diagonal_arrow_is_not_spaced() {
     assert_eq!(text(r"$\ket{0\uparrow}$"), "|0↑⟩\n");
+    assert_eq!(text(r"$\ket{\nearrow\searrow}$"), "|↗↘⟩\n");
     assert_eq!(text(r"$f\upharpoonright A$"), "𝑓↾𝐴\n");
 }
 
