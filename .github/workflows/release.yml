@@ -1,0 +1,140 @@
+# Publishes the version stated in rust/Cargo.toml, run by hand (the tab Actions, the
+# workflow `Release`, the button "Run workflow"): runs the tests, uploads `techxt` and
+# `techxt-cli` to crates.io, then creates the tag `vX.Y.Z` on the published commit. The
+# version bump is committed beforehand; this workflow changes no file. By default the run
+# is a dry run: it stops short of the upload and creates no tag. A live run must be
+# started from `main`.
+#
+# The web app is not part of the release: `web.yml` deploys it on a push to `main`.
+#
+# The upload uses the trusted publishing of crates.io, so no token is stored in the
+# repository: crates.io issues a short-lived token to this workflow. For this, each of the
+# two crates must list the repository `phfaist/techxt` and the workflow file `release.yml`
+# as a trusted publisher (on crates.io, the crate's Settings, "Trusted Publishing").
+#
+# A version cannot be uploaded twice, so a run that fails after an upload is completed by
+# hand, not started again: `cargo publish -p techxt-cli` (in `rust/`) if only `techxt` was
+# uploaded, then the tag.
+#
+# As in `ci.yml`, the toolchain comes from the runner's own rustup. The one action used
+# here that is not GitHub's is `rust-lang/crates-io-auth-action`, the Rust project's own,
+# which obtains the crates.io token.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: run the tests and cargo publish --dry-run; no upload, no tag"
+        type: boolean
+        default: true
+
+# One release at a time; a run that may be uploading is never canceled by a newer one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # No debug information: smaller build folders, faster links.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+# The cargo workspace is `rust/`, so every cargo invocation runs from there. `bash` is
+# named explicitly because GitHub then adds `-o pipefail`, which the version step needs.
+defaults:
+  run:
+    shell: bash
+    working-directory: rust
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # create the version tag
+      id-token: write # request the short-lived crates.io token
+    steps:
+      - name: Require main for a live run
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        working-directory: . # `rust/` does not exist before the checkout
+        run: |
+          echo "::error::a live release must be run from main, not from $GITHUB_REF_NAME"
+          exit 1
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # Not the MSRV: `cargo publish --workspace` requires cargo 1.90.
+      - name: Install the stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Determine the version tag
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -er '[.packages[].version] | unique
+                      | if length == 1 then .[0] else error("crate versions differ") end')
+          echo "version: $version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Check that the tag does not exist yet
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
+            echo "::error::the tag $TAG already exists; bump the version first"
+            exit 1
+          fi
+      # The same two test runs as in `ci.yml`: the workspace with techxt's default `xp`
+      # feature, then techxt without it (no doctests there, since they use the feature).
+      - name: Test the workspace
+        run: cargo test --workspace --locked
+      - name: Test techxt without the xp feature
+        run: cargo test -p techxt --no-default-features --lib --tests --locked
+      - name: Publish (dry run)
+        if: ${{ inputs.dry_run }}
+        run: cargo publish --workspace --locked --dry-run
+      # GitHub does not let a workflow's token create a release on a commit whose workflow
+      # files differ from those on the default branch (REST API documentation, "Create a
+      # release"), and tags appear to be treated alike: a release run of autocitefetch
+      # could not create its tag (error 403) after a push to `main` during the run had
+      # changed a workflow file. The refusal comes after the upload, so stop before it.
+      - name: Check that main has not moved
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved from $GITHUB_SHA to $head during the run; nothing was uploaded, run the workflow again"
+            exit 1
+          fi
+      - name: Authenticate with crates.io
+        if: ${{ !inputs.dry_run }}
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+      # Uploads techxt first, since techxt-cli depends on it.
+      - name: Publish to crates.io
+        if: ${{ !inputs.dry_run }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --workspace --locked
+      # An annotated tag: the tag object, then the reference to it.
+      - name: Tag the published commit
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if ! { tag_object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" --jq .sha \
+                   -f tag="$TAG" -f message="Version $TAG" \
+                   -f object="$GITHUB_SHA" -f type=commit) \
+                 && gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent \
+                      -f ref="refs/tags/$TAG" -f sha="$tag_object"; }; then
+            echo "::error::$TAG was uploaded to crates.io but not tagged; run: git tag -a $TAG -m 'Version $TAG' $GITHUB_SHA && git push origin $TAG"
+            exit 1
+          fi
